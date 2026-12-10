@@ -4,7 +4,7 @@
  * Notes are Markdown, plus the old wiki syntax (a line starting with !
  * is a heading, web addresses become links, a \ at the end of a line joins
  * it to the next), plus the bits of HTML notes could use before
- * (legacyToMarkdown).
+ * (legacyToMarkdown), which the server converts when it saves.
  *
  * Safety: the HTML is built here, from escaped text and a fixed set of
  * tags. Stored text never reaches the HTML parser as markup. Links need an
@@ -17,6 +17,8 @@
 
 const LINK_URL = /^(?:(?:https?|ftp):\/\/|mailto:)[^\s\x00-\x1f<>"]+$/i;
 const IMAGE_URL = /^https?:\/\/[^\s\x00-\x1f<>"]+$/i;
+// An address without its http://. As a link it never worked, but it's kept.
+const BARE_DOMAIN = /^[\w-]+(?:\.[\w-]+)+(?:[\/?#][^\s\x00-\x1f<>"]*)?$/;
 // Nested emphasis, links and quotes deeper than this are left as text.
 const MAX_DEPTH = 16;
 
@@ -27,33 +29,73 @@ export function escapeHTML(s) {
 
 /// Legacy HTML
 
-// Elements whose content is dropped along with them (when closed).
-const DROP_CONTENT = new Set(['script', 'style', 'head', 'title', 'template', 'iframe',
-                              'object', 'svg', 'math', 'noscript', 'select']);
-// Elements that start and end a line.
-const BLOCKS = new Set([
-  'address', 'article', 'aside', 'blockquote', 'body', 'center', 'dd', 'details', 'dialog',
-  'dir', 'div', 'dl', 'dt', 'fieldset', 'figcaption', 'figure', 'footer', 'form', 'frameset',
-  'header', 'hgroup', 'html', 'legend', 'main', 'menu', 'nav', 'ol', 'p', 'pre', 'search',
-  'section', 'summary', 'table', 'tbody', 'tfoot', 'thead', 'tr', 'ul']);
-// Other HTML elements: their tags are dropped and their content kept. Tags
-// that aren't HTML, like <customer>, stay as text.
-const INLINE = new Set([
-  'abbr', 'area', 'audio', 'base', 'basefont', 'bdi', 'bdo', 'big', 'blink', 'button', 'canvas',
-  'caption', 'cite', 'col', 'colgroup', 'data', 'datalist', 'dfn', 'embed', 'font', 'frame',
-  'input', 'ins', 'kbd', 'label', 'link', 'map', 'mark', 'marquee', 'meta', 'meter', 'nobr',
-  'noframes', 'optgroup', 'option', 'output', 'param', 'picture', 'progress', 'q', 'rp', 'rt',
-  'ruby', 'samp', 'slot', 'small', 'source', 'span', 'sub', 'sup', 'td', 'textarea', 'th',
-  'time', 'track', 'u', 'var', 'video', 'wbr', 'xmp']);
+// The tags that format a note, which become Markdown (convert()).
+const FORMATTING = new Set([
+  'a', 'b', 'strong', 'i', 'em', 's', 'strike', 'del', 'u', 'br', 'img', 'hr', 'h1', 'h2', 'h3',
+  'h4', 'h5', 'h6', 'p', 'center', 'font', 'big', 'small', 'blink', 'marquee', 'ul', 'ol', 'li',
+  'sub', 'sup']);
+// The other HTML elements. A note with any of them holds HTML (a pasted page
+// or code) rather than being formatted with it.
+const SOURCE = new Set([
+  'abbr', 'address', 'applet', 'area', 'article', 'aside', 'audio', 'base', 'basefont', 'bdi',
+  'bdo', 'blockquote', 'body', 'button', 'canvas', 'caption', 'cite', 'code', 'col', 'colgroup',
+  'data', 'datalist', 'dd', 'details', 'dfn', 'dialog', 'dir', 'div', 'dl', 'dt', 'embed',
+  'fieldset', 'figcaption', 'figure', 'footer', 'form', 'frame', 'frameset', 'head', 'header',
+  'hgroup', 'html', 'iframe', 'input', 'ins', 'kbd', 'label', 'legend', 'link', 'main', 'map',
+  'mark', 'math', 'menu', 'meta', 'meter', 'nav', 'nobr', 'noframes', 'noscript', 'object',
+  'optgroup', 'option', 'output', 'param', 'picture', 'pre', 'progress', 'q', 'rp', 'rt', 'ruby',
+  'samp', 'script', 'search', 'section', 'select', 'slot', 'source', 'span', 'style', 'summary',
+  'svg', 'table', 'tbody', 'td', 'template', 'textarea', 'tfoot', 'th', 'thead', 'time', 'title',
+  'tr', 'track', 'tt', 'var', 'video', 'wbr', 'xmp']);
+// Formatting tags that start and end a line.
+const BLOCKS = new Set(['p', 'center', 'ul', 'ol']);
 // Pairs that become Markdown emphasis.
-const EMPHASIS = {b: '**', strong: '**', i: '*', em: '*', s: '~~', strike: '~~', del: '~~',
-                  code: '`', tt: '`'};
+const EMPHASIS = {b: '**', strong: '**', i: '*', em: '*', s: '~~', strike: '~~', del: '~~'};
+// Pairs that are dropped, because Markdown has nothing like them. Their
+// content stays.
+const PLAIN = new Set(['u', 'font', 'big', 'small', 'blink', 'marquee', 'sub', 'sup']);
 
-function isHTMLElement(name) {
-  return DROP_CONTENT.has(name) || BLOCKS.has(name) || INLINE.has(name) || name in EMPHASIS
-      || /^(?:a|br|hr|img|li|h[1-6])$/.test(name)
-      // Word's <o:p>, custom elements
-      || name.includes(':') || name.includes('-');
+// The history note's form, which the client saved along with the notes until
+// 2026-10-26.
+const HISTORY_FORM =
+    /<div[^>]*>\s*<form[^>]*\saction=["']?load\.py[\s\S]*?<\/span>\s*<\/div>/gi;
+function removeHistoryForm(text) {
+  // It's short; the limit is because the pattern isn't linear.
+  return text.length < 10000 && text.includes('load.py') ? text.replace(HISTORY_FORM, '') : text;
+}
+
+/**
+ * What a note uses HTML for:
+ * - 'none': it has no HTML tags. Others, like <customer>, are text.
+ * - 'formatting': only formatting tags, which become Markdown.
+ * - 'source': the note holds HTML, like a pasted page or code, and all of it
+ *   is text. It has a comment, another HTML tag, or an attribute that only
+ *   code has.
+ * @param {string} s
+ * @return {string}
+ */
+export function htmlUse(s) {
+  let use = 'none';
+  let unclosedComment = false;  // then the rest are too
+  for (let i = s.indexOf('<'); i >= 0; i = s.indexOf('<', i)) {
+    const comment = s.startsWith('<!--', i);
+    const tag = comment && unclosedComment ? null : parseTag(s, i);
+    if (comment && !tag)
+      unclosedComment = true;
+    if (!tag || tag.name && !FORMATTING.has(tag.name) && !SOURCE.has(tag.name)) {
+      i++;
+      continue;
+    }
+    if (!FORMATTING.has(tag.name))
+      return 'source';
+    for (const name in tag.attrs) {
+      if (/^(?:class|id|on[a-z]+)$/.test(name) || !/^[a-z]+$/.test(name))
+        return 'source';
+    }
+    use = 'formatting';
+    i = tag.end;
+  }
+  return use;
 }
 
 /**
@@ -125,8 +167,8 @@ export function parseTag(s, i) {
 }
 
 /**
- * Split text into text and tag tokens. HTML elements' tags become tags;
- * anything else, including tags that aren't HTML, stays text.
+ * Split text into text and tag tokens. Formatting tags become tags; anything
+ * else stays text.
  */
 function tokenize(s) {
   const tokens = [];
@@ -140,7 +182,7 @@ function tokenize(s) {
     }
     text += s.slice(i, lt);
     const tag = parseTag(s, lt);
-    if (tag && ('' == tag.name || isHTMLElement(tag.name))) {
+    if (tag && FORMATTING.has(tag.name)) {
       if (text)
         tokens.push({text});
       text = '';
@@ -158,8 +200,8 @@ function tokenize(s) {
 }
 
 /**
- * Match the tags that convert() pairs up (<a>, emphasis and the elements
- * whose content is dropped), in one pass. <b> and <strong> are the same
+ * Match the tags that convert() pairs up (<a>, EMPHASIS and PLAIN), in one
+ * pass. <b> and <strong> are the same
  * kind, and so on.
  * @return {Object<number, number>} the closing token's index by the
  *   opening one's
@@ -168,7 +210,7 @@ function matchTags(tokens) {
   const match = {};
   const open = {};  // kind -> stack of indexes
   tokens.forEach(function(t, k) {
-    const kind = 'a' == t.name || DROP_CONTENT.has(t.name) ? t.name : EMPHASIS[t.name];
+    const kind = 'a' == t.name || PLAIN.has(t.name) ? t.name : EMPHASIS[t.name];
     if (!kind)
       return;
     const stack = open[kind] || (open[kind] = []);
@@ -211,19 +253,40 @@ function linkURL(s) {
 }
 
 /**
- * Convert the HTML notes could hold before to Markdown: <a> and <img> with
+ * A note's text as typed, for the edit box: its character references
+ * decoded. In a note that holds HTML they're part of the source, except the
+ * ones charRefs() in webnote.js makes of characters 160-255.
+ * @param {string} text the note's stored text
+ * @param {function(string): string} decode character references to text
+ * @param {string=} use htmlUse(text), if known
+ * @return {string}
+ */
+export function decodeNote(text, decode, use = htmlUse(text)) {
+  if ('source' == use)
+    text = text.replace(/&(?!#(?:1[6-9]\d|2[0-4]\d|25[0-5]);)/g, '&amp;');
+  return decode(text);
+}
+
+/**
+ * Convert the HTML notes could hold before to Markdown, depending on what
+ * it's for (htmlUse()). Formatting tags become Markdown: <a> and <img> with
  * web addresses, <b>, <i> and friends, <br>, headings, list items and
- * paragraphs. Scripts, styles and comments go; other HTML tags go and
- * their text stays. Anything that only looks like a tag (<customer>, or an
- * unclosed <b>, <a> or <script>) stays as text. Character references in the text are
- * decoded.
+ * paragraphs. Those without an equivalent go and their text stays. Unclosed
+ * tags, and all tags in a note that holds HTML, stay as text.
+ *
+ * The server does the same when it saves a note (storedText() in convert.go).
+ * Keep them the same; testdata/convert.json has the tests for both.
  * @param {string} text
  * @param {function(string): string} decode character references to text
- * @return {string} Markdown
+ * @return {string} Markdown, with no character references left to decode
  */
 export function legacyToMarkdown(text, decode) {
   if (!text.includes('<'))
     return decode(text);
+  text = removeHistoryForm(text);
+  const use = htmlUse(text);
+  if ('formatting' != use)
+    return decodeNote(text, decode, use);
   const tokens = tokenize(text);
   return convert(tokens, matchTags(tokens), 0, tokens.length, decode, 0);
 }
@@ -242,17 +305,8 @@ function convert(tokens, match, from, to, decode, depth) {
       continue;
     }
     const name = t.name;
-    if ('' == name || t.close && !BLOCKS.has(name) && !/^(?:li|h[1-6])$/.test(name))
-      continue;  // comments, and closing tags of pairs not found below
-    if (DROP_CONTENT.has(name)) {
-      const close = match[k];
-      if (close < to) {
-        k = close;
-      } else if (!t.close) {
-        out += t.source;  // unclosed, so maybe not meant as a tag
-      }
-      continue;
-    }
+    if (t.close && !BLOCKS.has(name) && !/^(?:li|h[1-6])$/.test(name))
+      continue;  // closing tags of pairs not found below
     if ('br' == name) {
       out += '\n';
     } else if ('hr' == name) {
@@ -272,7 +326,9 @@ function convert(tokens, match, from, to, decode, depth) {
       const src = decode(t.attrs.src || '').trim().replace(/ /g, '%20');
       if (IMAGE_URL.test(src))
         out += '![' + linkText(decode(t.attrs.alt || '')) + '](' + linkURL(src) + ')';
-    } else if ('a' == name || name in EMPHASIS) {
+      else
+        out += t.source;
+    } else {  // a, EMPHASIS and PLAIN
       const close = match[k];
       if (!(close < to)) {
         out += t.source;  // unclosed, so maybe not meant as a tag
@@ -292,19 +348,20 @@ function convert(tokens, match, from, to, decode, depth) {
           out += inner;
           if (LINK_URL.test(href) && core)
             out += ' <' + href + '>';
+          else if (BARE_DOMAIN.test(href) && core != href)
+            out += ' (' + href + ')';
         } else if (!core || core == href) {
           out += lead + '<' + href + '>' + trail;
         } else {
           out += lead + '[' + linkText(core) + '](' + linkURL(href) + ')' + trail;
         }
-      } else if (!core || core.includes('\n')) {
+      } else if (PLAIN.has(name) || !core || core.includes('\n')) {
         out += inner;
       } else {
         const mark = EMPHASIS[name];
         out += lead + mark + core + mark + trail;
       }
     }
-    // other HTML tags: dropped
   }
   return out;
 }

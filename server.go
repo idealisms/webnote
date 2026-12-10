@@ -649,6 +649,13 @@ func (s *server) saveHandler(req *request) {
 			return
 		}
 	}
+	for _, n := range save.notes {
+		for i := range n {
+			if n[i].Key == "text" {
+				n[i].Value = storedText(n[i].Value)
+			}
+		}
+	}
 	ws, err := s.save(req.r.Context(), s.client, save.name, nextNoteNum, save.notes, loaded, s.now)
 	// Even a failed save may have been committed (a transaction can fail
 	// after its commit), so drop the cached feed either way.

@@ -44,6 +44,11 @@ TEXT = ('browser test %s café ♥ 日本 \U0001f600 <b>bold</b> &amp; '
         '"double" \'single\' %%41\nsecond line')
 
 
+def stored(text):
+    """What the server stores for a note with TEXT: <b> becomes Markdown."""
+    return text.replace('<b>bold</b>', '**bold**')
+
+
 class BrowserTestError(Exception):
     pass
 
@@ -124,7 +129,7 @@ def run(browser, base, name, previous):
     page.reload()
     page.wait_for_function("typeof workspace != 'undefined' && workspace.name")
     check(page.evaluate('workspace.notes[%r] && workspace.notes[%r].text' % (note_id, note_id))
-          == first_text, 'the note survives a reload')
+          == stored(first_text), 'the note survives a reload, as Markdown')
     check(page.evaluate('workspace.loadedTime') == first_time,
           'the page shows the save time')
     icons = page.eval_on_selector_all(
@@ -167,7 +172,7 @@ def run(browser, base, name, previous):
     page.wait_for_function("typeof workspace != 'undefined' && workspace.name")
     check(page.evaluate('workspace.name') == name, 'load.py opens the same workspace')
     check(page.evaluate('workspace.notes[%r] && workspace.notes[%r].text' % (note_id, note_id))
-          == first_text, 'load.py shows the older revision')
+          == stored(first_text), 'load.py shows the older revision')
 
     # Clean up: close the note and save, back to the notes we started with.
     page.goto(workspace_page)
@@ -192,7 +197,7 @@ def run(browser, base, name, previous):
     newer = page.get_attribute('#conflictDialog a[target=_blank]', 'href')
     other.goto(urllib.parse.urljoin(page.url, newer))
     other.wait_for_function("typeof workspace != 'undefined' && workspace.name")
-    check(other.evaluate('workspace.notes[%r].text' % note_id) == third_text,
+    check(other.evaluate('workspace.notes[%r].text' % note_id) == stored(third_text),
           'the conflict links to the other tab\'s revision')
     other.close()
     page.locator('#conflictDialog').get_by_role(
@@ -202,7 +207,7 @@ def run(browser, base, name, previous):
           and not dialog_open(page, 'conflictDialog'), 'save anyway saves')
     page.reload()
     page.wait_for_function("typeof workspace != 'undefined' && workspace.name")
-    check(page.evaluate('workspace.notes[%r].text' % note_id) == mine_text
+    check(page.evaluate('workspace.notes[%r].text' % note_id) == stored(mine_text)
           and page.evaluate('workspace.numNotes') == len(start_texts) + 1,
           'and stores this tab\'s notes, without the warning')
 
@@ -355,14 +360,12 @@ def run_ui(browser, base, name):
     # tags, and nothing else as HTML (markdown.js); undo and redo.
     page.dblclick('#' + a)
     page.fill('#%stext' % a, '!!Heading\nsee http://example.com/x ok\n<b>bold</b> **md**\n'
-                             '- item\n<img src=x onerror="window.ran=1"><script>window.ran=1</script>')
+                             '- item')
     click_background(page)
     check(page.evaluate('get(%r).innerHTML' % a)
           == '<h2>Heading</h2>see <a href="http://example.com/x">http://example.com/x</a>'
              ' ok<br><strong>bold</strong> <strong>md</strong><br><ul><li>item</li></ul>',
           '!! makes a heading, URLs become links, Markdown and old tags render')
-    page.wait_for_timeout(100)
-    check(not page.evaluate('window.ran'), 'scripts and handlers in notes don\'t run')
     undo(page)
     check(page.evaluate('workspace.notes[%r].text' % a) == '', 'undo restores the text')
     redo(page)
@@ -464,17 +467,29 @@ def run_ui(browser, base, name):
                         "'mousedown', {bubbles: true, cancelable: true}))" % a),
           'an image in a note can\'t be dragged')
 
+    # A note that holds HTML shows it as text, and doesn't run it.
+    html = '<b>b</b><img src=x onerror="window.ran=1"><script>window.ran=1</script>'
+    page.evaluate('([id, text]) => workspace.notes[id].setText(text)', [a, html])
+    check(page.evaluate('get(%r).textContent' % a) == html, 'HTML in a note shows as text')
+    page.wait_for_timeout(100)
+    check(not page.evaluate('window.ran'), 'and doesn\'t run')
+
     # The edit box shows character references decoded (setText stores
     # characters 160-255 as &#nnn;), and only those: tags stay text.
     page.evaluate('workspace.notes[%r].setText("caf\u00e9 &amp; <b>x</b></textarea>")' % a)
     check(page.evaluate('workspace.notes[%r].text' % a) == 'caf&#233; &amp; <b>x</b></textarea>',
           'setText stores characters 160-255 as references')
     dblclick_in_front(page, a)
-    check(page.evaluate('get(%r).value' % (a + 'text')) == 'caf\u00e9 & <b>x</b></textarea>',
-          'the edit box decodes them')
+    check(page.evaluate('get(%r).value' % (a + 'text')) == 'caf\u00e9 &amp; <b>x</b></textarea>',
+          'the edit box decodes them, and only them in a note that holds HTML')
     click_background(page)
-    check(page.evaluate('workspace.notes[%r].text' % a) == 'caf&#233; & <b>x</b></textarea>',
+    check(page.evaluate('workspace.notes[%r].text' % a) == 'caf&#233; &amp; <b>x</b></textarea>',
           'and saves what it shows')
+    page.evaluate('workspace.notes[%r].setText("caf\u00e9 &amp; <b>x</b> <y>")' % a)
+    dblclick_in_front(page, a)
+    check(page.evaluate('get(%r).value' % (a + 'text')) == 'caf\u00e9 & <b>x</b> <y>',
+          'it decodes all of them in other notes')
+    click_background(page)
 
     # The history note: the list, and the older and newer links.
     times = [str(1700000000000000 + i * 1000000) for i in range(12, 0, -1)]

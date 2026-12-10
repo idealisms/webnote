@@ -307,7 +307,7 @@ func checkPage(t *testing.T, c *httpCase, got, want []byte) {
 	if gotSkeleton != wantSkeleton {
 		t.Errorf("%s: page differs outside the values\n got %q\nwant %q", c, truncate(gotSkeleton), truncate(wantSkeleton))
 	}
-	if name, err := jsUnescape(gotValues[0]); err != nil || name != wantValues[0] {
+	if name, err := jsStringUnescape(gotValues[0]); err != nil || name != wantValues[0] {
 		t.Errorf("%s: page name %q (%v), want %q", c, gotValues[0], err, wantValues[0])
 	}
 	if strings.ContainsAny(gotValues[1], "<>&  ") {
@@ -344,8 +344,8 @@ func sameJSONValue(got, want string) bool {
 	return reflect.DeepEqual(g, w)
 }
 
-// jsUnescape undoes jsStringEscape().
-func jsUnescape(s string) (string, error) {
+// jsStringUnescape undoes jsStringEscape().
+func jsStringUnescape(s string) (string, error) {
 	var b strings.Builder
 	for i := 0; i < len(s); i++ {
 		if s[i] != '\\' {
@@ -536,6 +536,10 @@ var stringsSincePython = strings.NewReplacer(
 `,
 )
 
+// rawNoteText is a save whose note text isn't escape()d and has a '<', which
+// is now stored as &lt; (see storedText()).
+const rawNoteText = `POST /webnote/save.py "<workspace name='new' nextNoteNum='1'>\n<note noteid='note0' bgcolor='#ffff99' xposition='10' yposition='20' height='100' width='200' zindex='1'>\n&amp;&lt;&gt;&quot;&apos;&#233;&#x2665;\n</note>\n</workspace>"`
+
 // bookmarkletStrings were for the B key's bookmarklet, which was removed: no
 // version in git ever made a note from what it sent.
 var bookmarkletStrings = regexp.MustCompile(`(?m)^  BOOKMARKLET_(?:TEXT|NAME):.*\n`)
@@ -661,6 +665,11 @@ func TestHTTPMatchesPython(t *testing.T) {
 			for k, v := range c.Changed {
 				v.NextNoteNum = 0
 				c.Changed[k] = v
+			}
+		}
+		if c.String() == rawNoteText {
+			for _, v := range c.Changed {
+				v.Latest.Notes = strings.Replace(v.Latest.Notes, `"&<>\"'\u00e9\u2665"`, `"%26%26lt%3B%3E%22%27%E9%u2665"`, 1)
 			}
 		}
 		if !reflect.DeepEqual(changed, c.Changed) {

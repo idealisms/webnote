@@ -9,7 +9,7 @@
  */
 
 import {Color, MyDate, Point, db, findRelativeMousePos, get, myescape, rememberWorkspace} from './objects.js';
-import {renderNote} from './markdown.js';
+import {decodeNote, renderNote} from './markdown.js';
 
 // global variables
 // user options
@@ -322,7 +322,7 @@ Note.prototype.mouseDblClick = function() {
   textbox.style.height = pSize.y + 'px';
   textbox.addEventListener('mousedown', stopPropagation);
   textbox.addEventListener('dblclick', stopPropagation);
-  textbox.value = decodeCharRefs(this.text);
+  textbox.value = decodeNote(this.text, decodeText);
 
   const elt = get(this.id);
   elt.replaceChildren(bar, textbox);

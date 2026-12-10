@@ -37,7 +37,7 @@ async function load() {
 // markdown.js has no state and no DOM; decode stands in for the page's
 // decodeCharRefs().
 const markdown = import(pathToFileURL(path.join(__dirname, 'markdown.js')).href);
-const NAMED = {amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00a0'};
+const NAMED = {amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00a0', hearts: '\u2665'};
 const decode = s => s.replace(/&(?:#(\d+)|#x([0-9a-f]+)|(\w+));/gi, (ref, dec, hex, name) =>
   dec ? String.fromCodePoint(Number(dec)) : hex ? String.fromCodePoint(parseInt(hex, 16))
       : NAMED[name] || ref);
@@ -130,36 +130,19 @@ test('markdown: links and images', async () => {
 });
 
 test('markdown: the HTML notes could hold before', async () => {
-  const {legacyToMarkdown, renderNote} = await markdown;
-  const md = text => legacyToMarkdown(text, decode);
-  assert.equal(md('<b>b</b> <STRONG>s</STRONG> <i>i</i> <em> e </em> <u>u</u> <s>x</s> <code>c</code>'),
-               '**b** **s** *i*  *e*  u ~~x~~ `c`');
-  assert.equal(md('a<br>b<BR/>c<br />d'), 'a\nb\nc\nd');
-  assert.equal(md('<a href="https://e.com/a b">t [1]</a> <a href=http://e.com>http://e.com</a> <a href="https://e.com/"></a>'),
-               '[t [1]](https://e.com/a%20b) <http://e.com> <https://e.com/>');
-  assert.equal(md('<a href="javascript:alert(1)">t</a> <a href="/rel" onclick="x()">r</a>'), 't r');
-  assert.equal(md('<a href="https://e.com"><img src="https://e.com/i.png" alt="i"></a>'),
-               '[![i](https://e.com/i.png)](https://e.com)');
-  assert.equal(md('<img src="https://e.com/i.png" onerror="alert(1)"> <img src=x onerror=alert(1)>'),
-               '![](https://e.com/i.png) ');
-  assert.equal(md('<p>one</p><p>two</p><div>three</div>'), 'one\ntwo\nthree\n');
-  assert.equal(md('<h1>big</h1><ul><li>a<li>b</ul><hr>end'), '# big\n- a\n- b\n---\nend');
-  assert.equal(md('x<script>alert("<b>")</script>y<style>p{}</style>z<!-- c -->!'), 'xyz!');
-  assert.equal(md('<html><head><title>t</title></head><body><font color=red>hi</font></body></html>'),
-               'hi\n');
-  assert.equal(md('&nbsp;caf&#233; &lt;b&gt; <span title="a>b">x</span>'), '\u00a0café <b> x');
-  // Text that only looks like HTML stays.
-  assert.equal(md('<customer> <brand name> a < b > c <http://e.com> <o:p></o:p>'),
-               '<customer> <brand name> a < b > c <http://e.com> ');
-  assert.equal(md('unclosed <b>bold <a href="https://e.com">link <script>x'),
-               'unclosed <b>bold <a href="https://e.com">link <script>x');
-  assert.equal(md('<b>a</b'), '<b>a</b', 'an incomplete tag is text');
-  assert.equal(md('<a href="https://e.com">x] [y \\</a>'), '[x\\] \\[y \\\\](https://e.com)');
+  const {decodeNote, legacyToMarkdown, renderNote} = await markdown;
+  // convert_test.go checks that the server stores these the same way.
+  const cases = JSON.parse(fs.readFileSync(path.join(__dirname, 'testdata/convert.json'), 'utf8'));
+  for (const {name, text, stored} of cases) {
+    assert.equal(legacyToMarkdown(text, decode), decode(stored), name);
+    assert.equal(renderNote(text, decode), renderNote(stored, decode), name + ': saving changes nothing');
+  }
   assert.equal(renderNote('<a href="https://e.com">x] [y \\</a>', decode),
                '<a href="https://e.com">x] [y \\</a>');
-  assert.equal(md('<a href="https://e.com/>t</a>'), '<a href="https://e.com/>t',
-               'an unclosed quote makes it text (a stray closing tag goes)');
-  assert.equal(md('<b>a\nb</b>'), 'a\nb', 'no emphasis across lines');
+  // The edit box has the text as typed.
+  assert.equal(decodeNote('&nbsp;caf&#233; <b>R&amp;D</b>', decode), '\u00a0café <b>R&D</b>');
+  assert.equal(decodeNote('&nbsp;caf&#233; <div>R&amp;D</div>', decode), '&nbsp;café <div>R&amp;D</div>');
+  assert.equal(decodeNote('&amp;nbsp;caf&#233; &lt;div>', decode), '&nbsp;café <div>');
   // Whatever it was, the result renders safely.
   for (const evil of ['<img src=x onerror=alert(1)>', '<svg onload=alert(1)>', '<script>alert(1)',
                       '<a href="javascript:alert(1)">x</a>', '<iframe src="https://e.com">',

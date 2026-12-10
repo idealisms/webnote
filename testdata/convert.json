@@ -1,0 +1,157 @@
+[
+ {
+  "name": "no tags",
+  "text": "a > b &amp; &nbsp;caf&#233; &lt;b&gt;",
+  "stored": "a > b &amp; &nbsp;caf&#233; &lt;b&gt;"
+ },
+ {
+  "name": "a < that is no tag, and entities left alone",
+  "text": "a < b <3 &nbsp;x&#233;",
+  "stored": "a &lt; b &lt;3 &nbsp;x&#233;"
+ },
+ {
+  "name": "tags that are not HTML are text",
+  "text": "<customer> <brand name> <server-ip> <o:p></o:p> <http://e.com> <c-r>",
+  "stored": "&lt;customer> &lt;brand name> &lt;server-ip> &lt;o:p>&lt;/o:p> &lt;http://e.com> &lt;c-r>"
+ },
+ {
+  "name": "emphasis",
+  "text": "<b>b</b> <STRONG>s</STRONG> <i>i</i> <em> e </em> <u>u</u> <s>x</s>",
+  "stored": "**b** **s** *i*  *e*  u ~~x~~"
+ },
+ {
+  "name": "breaks",
+  "text": "a<br>b<BR/>c<br />d",
+  "stored": "a\nb\nc\nd"
+ },
+ {
+  "name": "links",
+  "text": "<a href=\"https://e.com/a b\">t [1]</a> <a href=http://e.com>http://e.com</a> <a href=\"https://e.com/\"></a>",
+  "stored": "[t [1]](https://e.com/a%20b) &lt;http://e.com> &lt;https://e.com/>"
+ },
+ {
+  "name": "link URLs",
+  "text": "<a href=\"https://e.com/?a=1&amp;b=(2)\">t</a> <a href=\"mailto:a@e.com\" tagert=\"_blank\">m</a>",
+  "stored": "[t](https://e.com/?a=1&amp;b=%282%29) [m](mailto:a@e.com)"
+ },
+ {
+  "name": "links without a web address",
+  "text": "<a href=\"javascript:alert(1)\">t</a> <a href='ws' target='_new'>r</a>",
+  "stored": "t r"
+ },
+ {
+  "name": "a link that is missing its http://",
+  "text": "<a href=\"e.com/a\" target=\"_blank\">t</a> <a href=\"www.e.com\">www.e.com</a>",
+  "stored": "t (e.com/a) www.e.com"
+ },
+ {
+  "name": "brackets in links",
+  "text": "<a href=\"https://e.com\">x] [y \\</a>",
+  "stored": "[x\\] \\[y \\\\](https://e.com)"
+ },
+ {
+  "name": "a link over lines",
+  "text": "<a href=\"https://e.com\">a\nb</a>",
+  "stored": "a\nb &lt;https://e.com>"
+ },
+ {
+  "name": "images",
+  "text": "<a href=\"https://e.com\"><img src=\"https://e.com/i.png\" alt=\"i\"></a> <img src=x.gif>",
+  "stored": "[![i](https://e.com/i.png)](https://e.com) &lt;img src=x.gif>"
+ },
+ {
+  "name": "blocks",
+  "text": "x<p>one</p><p>two</p><center>three</center>",
+  "stored": "x\none\ntwo\nthree\n"
+ },
+ {
+  "name": "headings, lists and rules",
+  "text": "<h1>big</h1><ul><li>a<li>b</ul><hr>end",
+  "stored": "# big\n- a\n- b\n---\nend"
+ },
+ {
+  "name": "formatting Markdown does not have",
+  "text": "<font color=red size=5>hi</font> <big>b</big><marquee behavior=\"scroll\">m</marquee>",
+  "stored": "hi bm"
+ },
+ {
+  "name": "entities in formatted text",
+  "text": "<b>a</b> &nbsp;caf&#233; R&amp;D &lt;i&gt; &hearts; 日 😀",
+  "stored": "**a** &#160;caf&#233; R&amp;D &lt;i> ♥ 日 😀"
+ },
+ {
+  "name": "no emphasis over lines",
+  "text": "<b>a\nb</b>",
+  "stored": "a\nb"
+ },
+ {
+  "name": "nested",
+  "text": "<b>a <i>b</i> <a href=\"http://e.com\">c</a></b>",
+  "stored": "**a *b* [c](http://e.com)**"
+ },
+ {
+  "name": "unclosed tags are text",
+  "text": "unclosed <b>bold <u>u <a href=\"https://e.com\">link",
+  "stored": "unclosed &lt;b>bold &lt;u>u &lt;a href=\"https://e.com\">link"
+ },
+ {
+  "name": "incomplete tags are text",
+  "text": "<b>a</b",
+  "stored": "&lt;b>a&lt;/b"
+ },
+ {
+  "name": "an unclosed quote",
+  "text": "<a href=\"https://e.com/>t",
+  "stored": "&lt;a href=\"https://e.com/>t"
+ },
+ {
+  "name": "a script is text",
+  "text": "x<script>alert(\"<b>\")</script>y",
+  "stored": "x&lt;script>alert(\"&lt;b>\")&lt;/script>y"
+ },
+ {
+  "name": "a page is text, with its formatting tags and entities",
+  "text": "<html><body><b>hi</b>&nbsp;&amp;<br></body></html> caf&#233;",
+  "stored": "&lt;html>&lt;body>&lt;b>hi&lt;/b>&amp;nbsp;&amp;amp;&lt;br>&lt;/body>&lt;/html> caf&#233;"
+ },
+ {
+  "name": "a data URL",
+  "text": "data:text/html, <html contenteditable>",
+  "stored": "data:text/html, &lt;html contenteditable>"
+ },
+ {
+  "name": "comments and doctypes",
+  "text": "<!doctype html><!-- c --> <b>b</b>",
+  "stored": "&lt;!doctype html>&lt;!-- c --> &lt;b>b&lt;/b>"
+ },
+ {
+  "name": "attributes of code",
+  "text": "<b class=\"x\">a</b> <i>b</i>",
+  "stored": "&lt;b class=\"x\">a&lt;/b> &lt;i>b&lt;/i>"
+ },
+ {
+  "name": "handlers",
+  "text": "<img src=\"https://e.com/i.png\" onerror=\"alert(1)\">",
+  "stored": "&lt;img src=\"https://e.com/i.png\" onerror=\"alert(1)\">"
+ },
+ {
+  "name": "odd attributes",
+  "text": "<b [x]=\"1\">a</b>",
+  "stored": "&lt;b [x]=\"1\">a&lt;/b>"
+ },
+ {
+  "name": "a tag named by an HTML element",
+  "text": "at <time zone> &amp;",
+  "stored": "at &lt;time zone> &amp;amp;"
+ },
+ {
+  "name": "the old history note's form",
+  "text": "about<div style=\"text-align: center;\"><form method=\"GET\" action=\"load.py\" onmousedown=\"event.cancelBubble=true;\"><input type=\"hidden\" name=\"name\" value=\"x\" /><select class=\"loadfrm\" name=\"time\"><option value='1'>t</option></select><input type='submit' value='load' /><br /><span style='font-size: 0.8em;'><a class='fakelink' onclick='workspace.loadlist(10)'>older</a> <br />times</span></div>",
+  "stored": "about"
+ },
+ {
+  "name": "the old history note's form, and formatting",
+  "text": "<b>a</b><div style=\"text-align: center;\"><form method=\"GET\" action=\"load.py\" onmousedown=\"event.cancelBubble=true;\"><input type=\"hidden\" name=\"name\" value=\"x\" /><select class=\"loadfrm\" name=\"time\"><option value='1'>t</option></select><input type='submit' value='load' /><br /><span style='font-size: 0.8em;'><a class='fakelink' onclick='workspace.loadlist(10)'>older</a> <br />times</span></div>",
+  "stored": "**a**"
+ }
+]
