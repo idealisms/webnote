@@ -438,14 +438,6 @@ def run_ui(browser, base, name):
     redo(page)
     check(page.evaluate('!(%r in workspace.notes)' % b), 'redo deletes it again')
 
-    # B makes a bookmarklet note for this workspace.
-    count = page.evaluate('workspace.numNotes')
-    page.keyboard.press('b')
-    check(page.evaluate('workspace.numNotes') == count + 1, 'B makes a note')
-    check(page.evaluate("Object.values(workspace.notes).some(n => n.text.indexOf("
-                        "'load.py?name=' + escape(escape(myescape(workspace.name)))) >= 0)"),
-          'with a bookmarklet for this workspace')
-
     # URLs become links wherever they start a word, and the text around them
     # stays.
     for text, html in [

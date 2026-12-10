@@ -2094,12 +2094,6 @@ export function docKeyDown(ev) {
       }
     } else if ('P' == key) {
       workspace.selectNote(-1);
-    } else if ('B' == key) {
-      workspace.createNote({
-      'text': strings.BOOKMARKLET_TEXT
-        + "\n<a href=\"javascript:var d=document;var e=encodeURIComponent;if(d.getSelection)txt=d.getSelection();if(d.selection)txt=d.selection.createRange().text;location.href='" + baseURI + "load.py?name="
-        + escape(escape(myescape(workspace.name))) + "&via='+e(location.href)+'&nn='+e(txt);\">"
-        + strings.BOOKMARKLET_NAME + "</a>"});
     } else { // forward to note
       n = workspace.notes[workspace.topId];
       if (n) n.keyDown(ev);

@@ -43,8 +43,6 @@ var strings = {
   COLOR_WHITE: 'weiss',
   COLOR_GREY: 'grau',
 
-  BOOKMARKLET_TEXT: 'Dies ist ein Bookmarklet um schnell neue Notizen hinzuzuf\u00FCgen. Du kannst jetzt schnell eine neue Notiz erstellen indem Du den Text einer Webseite ausw\u00EAhlst und dann dein Lesezeichen klickst.',
-  BOOKMARKLET_NAME: 'neue Notiz',
   
   LOADVERSIONS_ABOUT: 'Wenn Du eine vorhergehende Version dieses Arbeitsplatzes laden m\u00F6chtest, w\u00E4hle die Zeit aus der Liste und dr\u00FCcke load.',
   LOADVERSIONS_OLDER: '\u00E4lter',

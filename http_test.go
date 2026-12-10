@@ -536,6 +536,10 @@ var stringsSincePython = strings.NewReplacer(
 `,
 )
 
+// bookmarkletStrings were for the B key's bookmarklet, which was removed: no
+// version in git ever made a note from what it sent.
+var bookmarkletStrings = regexp.MustCompile(`(?m)^  BOOKMARKLET_(?:TEXT|NAME):.*\n`)
+
 // badSaveSincePython reports whether a golden case is a save that Python
 // answered with a 500. Those were all bad XML or an out-of-range
 // nextNoteNum, which are now 400s that still don't write.
@@ -582,7 +586,8 @@ func TestHTTPMatchesPython(t *testing.T) {
 		c := &g.Cases[i]
 		cases[c.String()] = c
 		if strings.HasPrefix(c.Request.Path, "/webnote/strings.js") {
-			c.Response.Body = []byte(stringsSincePython.Replace(string(c.Response.Body)))
+			c.Response.Body = bookmarkletStrings.ReplaceAll(
+				[]byte(stringsSincePython.Replace(string(c.Response.Body))), nil)
 		}
 		// GET routes also serve HEAD.
 		if c.Response.Allow == "GET" {

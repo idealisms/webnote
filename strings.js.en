@@ -43,8 +43,6 @@ var strings = {
   COLOR_WHITE: 'white',
   COLOR_GREY: 'grey',
 
-  BOOKMARKLET_TEXT: 'This is a bookmarklet for quickly adding new notes.  Right click on the link and add it as a bookmark.  You can now quickly create a note by selecting text on any webpage and then clicking your bookmark.',
-  BOOKMARKLET_NAME: 'new note',
   
   LOADVERSIONS_ABOUT: 'If you wish to load a previous version of this workspace, select the time from the list and press load.',
   LOADVERSIONS_OLDER: 'older',
