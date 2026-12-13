@@ -43,6 +43,48 @@ div.noteHide {
   opacity: 0.2;
 }
 
+/* A note's copy button (Note.copyButton() in webnote.js), over its top-right
+   corner inside the padding, away from the resize border. The wrapper is
+   sticky and has no height, so the button stays in the corner when the note
+   scrolls and takes no room from the text. */
+div.copyNote {
+  position: sticky;
+  top: 0;
+  height: 0;
+  z-index: 1;
+}
+div.copyNote button {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 20px;
+  height: 20px;
+  padding: 2px;
+  border: 1px solid #888;
+  border-radius: 3px;
+  background: #fff;
+  color: #000080;
+  opacity: 0.9;
+  cursor: pointer;
+  line-height: 0;
+  visibility: hidden;
+}
+div.note:hover div.copyNote button, div.copyNote button.copied {
+  visibility: visible;
+}
+div.copyNote button:hover {
+  background: #e0e0e0;
+}
+div.copyNote button.copied {
+  color: #080;
+}
+/* Without hover (touch screens), always show it. */
+@media (hover: none) {
+  div.note div.copyNote button {
+    visibility: visible;
+  }
+}
+
 /* Markdown in notes (markdown.js). */
 div.note ul, div.note ol, div.noteHide ul, div.noteHide ol {
   margin: 0;

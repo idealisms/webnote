@@ -501,6 +501,7 @@ Note.prototype.setText = function(str)
   }
   const elt = get(this.id);
   elt.innerHTML = this.getHTML();
+  elt.prepend(this.copyButton());
 
   // make images undraggable
   const imgs = elt.getElementsByTagName('img');
@@ -510,6 +511,77 @@ Note.prototype.setText = function(str)
 
   elt.title = strings.NOTE_TOOLTIP;
   get('m' + this.id).title = str;
+}
+// The copy icon's two pages, and the check mark it turns into once copied.
+const copyIconPath = 'M5.5 5.5h8v8h-8zM3 10.5H2.5v-8h8V3';
+const copiedIconPath = 'M3 8.5l3 3 7-7';
+
+/**
+ * The button over the note's top-right corner that copies it (CSS shows it
+ * while the mouse is over the note). It sits in a sticky wrapper, so it stays
+ * in the corner when the note scrolls.
+ * @type Element
+ */
+Note.prototype.copyButton = function()
+{
+  const wrapper = document.createElement('div');
+  wrapper.className = 'copyNote';
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.title = strings.COPY_NOTE_TOOLTIP;
+  button.setAttribute('aria-label', strings.COPY_NOTE_TOOLTIP);
+  const svgNS = 'http://www.w3.org/2000/svg';
+  const icon = document.createElementNS(svgNS, 'svg');
+  icon.setAttribute('viewBox', '0 0 16 16');
+  icon.setAttribute('width', '14');
+  icon.setAttribute('height', '14');
+  const path = document.createElementNS(svgNS, 'path');
+  path.setAttribute('d', copyIconPath);
+  path.setAttribute('fill', 'none');
+  path.setAttribute('stroke', 'currentColor');
+  path.setAttribute('stroke-width', '1.5');
+  icon.appendChild(path);
+  button.appendChild(icon);
+  // Clicking it doesn't drag the note, and double clicking doesn't edit it.
+  button.addEventListener('mousedown', stopPropagation);
+  button.addEventListener('dblclick', stopPropagation);
+  button.addEventListener('click', this.copy.bind(this));
+  wrapper.appendChild(button);
+  return wrapper;
+}
+/**
+ * Copy the note to the clipboard: its text as it is edited (Markdown) for
+ * plain text, and as it is shown for HTML. The copy button shows a check
+ * mark for a second once it's done.
+ */
+Note.prototype.copy = function()
+{
+  if (!navigator.clipboard)  // only in secure contexts
+    return;
+  const text = decodeNote(this.text, decodeText);
+  let done;
+  if (window.ClipboardItem) {
+    done = navigator.clipboard.write([new ClipboardItem({
+      'text/plain': new Blob([text], {type: 'text/plain'}),
+      'text/html': new Blob([this.getHTML()], {type: 'text/html'}),
+    })]);
+  } else {
+    done = navigator.clipboard.writeText(text);
+  }
+  const id = this.id;
+  done.then(function() {
+    const button = document.querySelector('#' + id + ' > div.copyNote > button');
+    if (!button)  // edited or deleted meanwhile
+      return;
+    button.classList.add('copied');
+    button.querySelector('path').setAttribute('d', copiedIconPath);
+    setTimeout(function() {
+      button.classList.remove('copied');
+      button.querySelector('path').setAttribute('d', copyIconPath);
+    }, 1000);
+  }, function(err) {
+    console.warn('copying the note failed:', err);
+  });
 }
 /**
  * We keep track of the size of the note internally; this method updates
@@ -2094,6 +2166,15 @@ export function docKeyDown(ev) {
       }
     } else if ('P' == key) {
       workspace.selectNote(-1);
+    } else if ('C' == key && (ev.ctrlKey || ev.metaKey) && !ev.altKey
+               && !ev.shiftKey && window.getSelection().isCollapsed) {
+      // Ctrl+C with nothing selected copies the top note, like copying a
+      // selected dialog in Windows.
+      n = workspace.notes[workspace.topId];
+      if (n) {
+        n.copy();
+        ev.preventDefault();
+      }
     } else { // forward to note
       n = workspace.notes[workspace.topId];
       if (n) n.keyDown(ev);

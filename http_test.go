@@ -493,8 +493,12 @@ var fixedSincePython = map[string]fixedResponse{
 // Python's responses: times are shown in the browser's time zone, the
 // history's error, the save conflict warning and the too-large save error
 // are new, the collision warning is plain text, and the banner for a new
-// client version is new.
+// client version is new, and so is the copy button's tooltip.
 var stringsSincePython = strings.NewReplacer(
+	"  CLOSE_ICON_TOOLTIP: 'delete this note',\n", "  CLOSE_ICON_TOOLTIP: 'delete this note',\n"+
+		"  COPY_NOTE_TOOLTIP: 'copy this note (Ctrl+C when it is on top)',\n",
+	"  CLOSE_ICON_TOOLTIP: 'diese Notiz l\\u00F6schen',\n", "  CLOSE_ICON_TOOLTIP: 'diese Notiz l\\u00F6schen',\n"+
+		"  COPY_NOTE_TOOLTIP: 'diese Notiz kopieren (Strg+C, wenn sie vorne ist)',\n",
 	"  SAVE_STATUS_ERROR: 'Failed", "  SAVE_TOO_LARGE: 'Failed to save notes.  This workspace is too large to save.  Delete some notes or move them to another workspace, then try again.',\n"+
 		"  SAVE_STATUS_ERROR: 'Failed",
 	"  SAVE_STATUS_ERROR: 'Speichern", `  SAVE_TOO_LARGE: 'Speichern der Notizen ist fehlgeschlagen.  Dieser Arbeitsplatz ist zu gro\u00DF zum Speichern.  L\u00F6sche einige Notizen oder verschiebe sie auf einen anderen Arbeitsplatz und versuche es erneut.',`+"\n"+

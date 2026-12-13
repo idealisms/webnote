@@ -12,6 +12,7 @@ var strings = {
   COLOR_SWATCH_TOOLTIP: 'press $1 when not in edit mode to use this color',
   CLOSE_ICON_ALT: 'close button',
   CLOSE_ICON_TOOLTIP: 'delete this note',
+  COPY_NOTE_TOOLTIP: 'copy this note (Ctrl+C when it is on top)',
 
   HISTORY_CREATE_NOTE: 'create note',  
   HISTORY_MOVE_NOTE: 'move note',

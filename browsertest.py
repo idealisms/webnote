@@ -19,9 +19,9 @@ names are escaped the same way in every browser. Any alert or JavaScript error
 fails the test.
 
 Before that, run_ui() drives the note interactions (dragging, resizing,
-colors, editing, deleting, undo/redo, the mini notes, the filter, keyboard
-shortcuts, and failed history requests and saves) on an empty workspace,
-without saving.
+colors, editing, copying, deleting, undo/redo, the mini notes, the filter,
+keyboard shortcuts, and failed history requests and saves) on an empty
+workspace, without saving.
 
 Against anything but localhost, only workspaces whose names start with
 webnote_smoketest are allowed, since the test saves to them.
@@ -268,6 +268,13 @@ def dblclick_in_front(page, note_id):
     page.mouse.dblclick(box['x'] + box['width'] - 20, box['y'] + box['height'] - 20)
 
 
+def note_html(page, note_id):
+    """A note's innerHTML without its copy button."""
+    return page.evaluate("id => { const e = get(id).cloneNode(true);"
+                         " e.querySelector('div.copyNote').remove(); return e.innerHTML; }",
+                         note_id)
+
+
 def new_note(page):
     page.click('#newImg')
     return page.evaluate("'note' + (workspace.nextNoteNum - 1)")
@@ -275,9 +282,9 @@ def new_note(page):
 
 def run_ui(browser, base, name):
     """Drives the note interactions on an empty workspace, without saving:
-    dragging, resizing, colors, editing, deleting, undo/redo, wiki text, the
-    mini notes, the filter, keyboard shortcuts, the save XML and the collision
-    warning."""
+    dragging, resizing, colors, editing, copying, deleting, undo/redo, wiki
+    text, the mini notes, the filter, keyboard shortcuts, the save XML and the
+    collision warning."""
     page = browser.new_page(viewport={'width': 1280, 'height': 800})
     problems = []
     dialogs = []  # (type, message) of every dialog
@@ -362,7 +369,7 @@ def run_ui(browser, base, name):
     page.fill('#%stext' % a, '!!Heading\nsee http://example.com/x ok\n<b>bold</b> **md**\n'
                              '- item')
     click_background(page)
-    check(page.evaluate('get(%r).innerHTML' % a)
+    check(note_html(page, a)
           == '<h2>Heading</h2>see <a href="http://example.com/x">http://example.com/x</a>'
              ' ok<br><strong>bold</strong> <strong>md</strong><br><ul><li>item</li></ul>',
           '!! makes a heading, URLs become links, Markdown and old tags render')
@@ -371,6 +378,54 @@ def run_ui(browser, base, name):
     redo(page)
     check(page.evaluate('workspace.notes[%r].text' % a).startswith('!!Heading'),
           'redo restores the edit')
+
+    # Copying: the button over the top-right corner shows while the mouse is
+    # over the note, and it and Ctrl+C copy the Markdown and the HTML. The
+    # clipboard is stubbed, since reading it back needs permissions.
+    page.evaluate("""() => {
+      window.copies = [];
+      navigator.clipboard.write = async items => {
+        const copy = {};
+        for (const type of items[0].types)
+          copy[type] = await (await items[0].getType(type)).text();
+        copies.push(copy);
+      };
+    }""")
+    copies = lambda: page.evaluate('copies')
+    button = page.locator('#%s div.copyNote button' % a)
+    page.mouse.click(700, 550)
+    check(not button.is_visible(), 'the copy button is hidden')
+    box = page.locator('#' + a).bounding_box()
+    page.mouse.move(box['x'] + box['width'] / 2, box['y'] + box['height'] / 2)
+    check(button.is_visible(), 'it shows while the mouse is over the note')
+    bbox = button.bounding_box()
+    check(box['x'] + box['width'] - 20 - 8 <= bbox['x']
+          and bbox['x'] + bbox['width'] <= box['x'] + box['width'] - 3 - 5
+          and box['y'] + 3 + 5 <= bbox['y'] <= box['y'] + 8,
+          'in the top-right corner, inside the border and padding')
+    x, y, w, h = note_box(page, a)
+    button.dblclick()
+    check(page.evaluate('workspace.edit') == '' and note_box(page, a) == [x, y, w, h],
+          'clicking it doesn\'t edit or move the note')
+    page.wait_for_function('copies.length == 2')
+    text = page.evaluate('workspace.notes[%r].text' % a)
+    check(copies()[0] == {'text/plain': text,
+                          'text/html': page.evaluate('workspace.notes[%r].getHTML()' % a)},
+          'it copies the Markdown as text and the note as HTML')
+    check(page.evaluate("get(%r).querySelector('div.copyNote button').className" % a)
+          == 'copied', 'and shows that it did')
+    page.wait_for_timeout(1100)
+    check(page.evaluate("get(%r).querySelector('div.copyNote button').className" % a) == '',
+          'for a second')
+    click_background(page)
+    page.keyboard.press('Control+c')
+    page.wait_for_function('copies.length == 3')
+    check(copies()[2]['text/plain'] == text, 'Ctrl+C copies the top note')
+    page.dblclick('#' + a)
+    page.keyboard.press('Control+c')
+    page.wait_for_timeout(100)
+    check(len(copies()) == 3, 'but not while it is edited')
+    click_background(page)
 
     # Two notes: z-order, the mini notes, keyboard selection and moves.
     b = new_note(page)
@@ -452,7 +507,7 @@ def run_ui(browser, base, name):
         ('nohttp://example.com mailto:x@example.com', 'nohttp://example.com mailto:x@example.com'),
     ]:
         page.evaluate('t => workspace.notes[%r].setText(t)' % a, text)
-        check(page.evaluate('get(%r).innerHTML' % a) == html, 'links in %r' % text)
+        check(note_html(page, a) == html, 'links in %r' % text)
 
     # Only the note being edited lets its text be selected, and images in
     # notes can't be dragged out.

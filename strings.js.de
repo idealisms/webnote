@@ -12,6 +12,7 @@ var strings = {
   COLOR_SWATCH_TOOLTIP: 'dr\u00FCcke $1 wenn Du nicht im Editiermodus bist um diese Farbe zu verwenden',
   CLOSE_ICON_ALT: 'schliessen',
   CLOSE_ICON_TOOLTIP: 'diese Notiz l\u00F6schen',
+  COPY_NOTE_TOOLTIP: 'diese Notiz kopieren (Strg+C, wenn sie vorne ist)',
 
   HISTORY_CREATE_NOTE: 'Notiz erstellen',  
   HISTORY_MOVE_NOTE: 'Notiz verschieben',
