@@ -78,12 +78,6 @@ div.copyNote button:hover {
 div.copyNote button.copied {
   color: #080;
 }
-/* Without hover (touch screens), always show it. */
-@media (hover: none) {
-  div.note div.copyNote button {
-    visibility: visible;
-  }
-}
 
 /* Markdown in notes (markdown.js). */
 div.note ul, div.note ol, div.noteHide ul, div.noteHide ol {
