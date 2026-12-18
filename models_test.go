@@ -697,7 +697,8 @@ func TestNotesSampleResaveKeepsShownText(t *testing.T) {
 }
 
 // Each sampled revision, saved the way webnote.js saves it, is stored and
-// shown on the page as the client sent it.
+// shown on the page as the client sent it, with its text converted by
+// storedText.
 func TestNotesSampleSaveRoundTrip(t *testing.T) {
 	skipIfShort(t)
 	records := loadNotesSample(t)
@@ -743,7 +744,7 @@ func TestNotesSampleSaveRoundTrip(t *testing.T) {
 			}
 			text := resaved[0]
 			resaved = resaved[1:]
-			e["text"] = text
+			e["text"] = storedText(text)
 			fmt.Fprintf(&xmlBody, "<note %s>\n%s\n</note>\n", strings.Join(attrs, " "), text)
 			expected = append(expected, e)
 		}
