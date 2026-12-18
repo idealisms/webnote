@@ -536,3 +536,30 @@ test('recent workspaces: newest first, at most 8, and storage failures are ignor
   delete globalThis.localStorage;
   assert.deepEqual(recentWorkspaces(), []);
 });
+
+test('undoing an edit while editing the note ends the edit', async () => {
+  const ctx = await load();
+  const ws = ctx.workspace;
+  const elt = {prepend() {}, getElementsByTagName: () => []};
+  const note = {id: 'note1', text: 'old', parent: ws, getHTML: () => 'old', copyButton: () => ({})};
+  ctx.document.getElementById = id => 'note1' == id ? elt : {};
+  ws.edit = note;
+  ctx.Note.prototype.setText.call(note, 'new');  // what the undo icon runs
+  assert.equal(ws.edit, '', 'the textarea is gone, so the edit is over');
+  assert.doesNotThrow(() => ws.editOff());
+
+  // Setting the text of a note that isn't being edited leaves the edit alone.
+  const other = {id: 'note2', text: 'x', parent: ws, getHTML: () => 'x', copyButton: () => ({})};
+  ws.edit = other;
+  ctx.Note.prototype.setText.call(note, 'newer');
+  assert.equal(ws.edit, other);
+});
+
+test('editOff with no textarea just ends the edit', async () => {
+  const ctx = await load();
+  const ws = ctx.workspace;
+  ctx.document.getElementById = () => null;
+  ws.edit = {id: 'note1', text: 'old'};
+  assert.doesNotThrow(() => ws.editOff());
+  assert.equal(ws.edit, '');
+});
