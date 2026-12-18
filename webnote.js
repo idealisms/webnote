@@ -499,6 +499,10 @@ Note.prototype.setText = function(str)
     this.parent.changed = true;
     this.text = str;
   }
+  // Replacing the contents removes the edit textarea, so the note is no
+  // longer being edited. (Undo and redo of an edit get here.)
+  if (this.parent.edit == this)
+    this.parent.edit = '';
   const elt = get(this.id);
   elt.innerHTML = this.getHTML();
   elt.prepend(this.copyButton());
@@ -1385,6 +1389,11 @@ export const workspace =
     if (this.edit)
     {
       const textbox = get(this.edit.id + 'text');
+      if (!textbox) {
+        // The textarea is gone, so there is nothing to keep.
+        this.edit = '';
+        return;
+      }
       if (BROWSER_SAFARI != browser) {
         textbox.parentNode.style.overflow = 'auto';
       }
