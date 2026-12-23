@@ -31,7 +31,7 @@ VERSION=$(date +%Y%m%dt%H%M%S)
 # browsertest.py needs Playwright, which isn't in requirements-dev.txt. uv keeps
 # it out of the way, in its cache. The version is pinned so that a deploy doesn't
 # download new browsers unasked; check_playwright says when to bump it.
-PLAYWRIGHT_VERSION=1.64.1
+PLAYWRIGHT_VERSION=1.66.1
 PLAYWRIGHT=(uv run --no-project --with "playwright==$PLAYWRIGHT_VERSION")
 
 # Warns if PyPI's Playwright is more than one minor version ahead of the pin.
